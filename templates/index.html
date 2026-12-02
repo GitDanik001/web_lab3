@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ЛР №3 — RGB-анализ</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<main>
+    <header><p>Лабораторная работа №3 · Вариант 13</p><h1>Разделение изображения и анализ цветов</h1></header>
+    <form method="post" enctype="multipart/form-data">
+        <fieldset>
+            <legend>Загрузка изображения</legend>
+            <label for="image">Файл JPEG или PNG (до 8 МБ, до 4 млн пикселей)</label>
+            <input id="image" type="file" name="image" accept="image/jpeg,image/png" required>
+            <label for="captcha">Проверка CAPTCHA: {{ a }} + {{ b }} = ?</label>
+            <input id="captcha" type="number" name="captcha" required>
+            <button type="submit">Обработать изображение</button>
+        </fieldset>
+    </form>
+    {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+    {% if results %}
+    <section>
+        <h2>Результаты обработки</h2>
+        {% for item in results %}
+        <fieldset class="result">
+            <legend>{{ item.name }} — {{ item.width }} × {{ item.height }} px</legend>
+            <div class="pair">
+                <div><img src="{{ item.image }}" alt="{{ item.name }}">
+                    <a download="image_{{ item.number }}.png" href="{{ item.image }}">Скачать изображение</a></div>
+                <div><img src="{{ item.histogram }}" alt="RGB-гистограмма">
+                    <a download="histogram_{{ item.number }}.png" href="{{ item.histogram }}">Скачать график</a></div>
+            </div>
+        </fieldset>
+        {% endfor %}
+    </section>
+    {% endif %}
+</main>
+</body>
+</html>
