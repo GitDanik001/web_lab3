@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>ЛР №3 — RGB-анализ</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    {% if captcha_configured %}
+    <script src="https://www.google.com/recaptcha/api.js?hl=ru" async defer></script>
+    {% endif %}
 </head>
 <body>
 <main>
@@ -14,9 +17,12 @@
             <legend>Загрузка изображения</legend>
             <label for="image">Файл JPEG или PNG (до 8 МБ, до 4 млн пикселей)</label>
             <input id="image" type="file" name="image" accept="image/jpeg,image/png" required>
-            <label for="captcha">Проверка CAPTCHA: {{ a }} + {{ b }} = ?</label>
-            <input id="captcha" type="number" name="captcha" required>
-            <button type="submit">Обработать изображение</button>
+            {% if captcha_configured %}
+            <div class="g-recaptcha" data-sitekey="{{ site_key }}" style="margin-top: 16px;"></div>
+            {% else %}
+            <p class="error">Google reCAPTCHA не настроена на сервере.</p>
+            {% endif %}
+            <button type="submit" {% if not captcha_configured %}disabled{% endif %}>Обработать изображение</button>
         </fieldset>
     </form>
     {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}

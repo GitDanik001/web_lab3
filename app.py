@@ -1,13 +1,34 @@
 import os
-import secrets
-from flask import Flask, render_template, request, session
+import json
+from urllib.parse import urlencode
+from urllib.request import urlopen
+from flask import Flask, render_template, request
 from PIL import Image, ImageOps, UnidentifiedImageError
 import numpy as np
 from processing import split_image, image_url, histogram_url
 
 app = Flask(__name__)
-app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY') or secrets.token_hex(32)
+app.config['RECAPTCHA_SITE_KEY'] = os.environ.get('RECAPTCHA_SITE_KEY', '')
+app.config['RECAPTCHA_SECRET_KEY'] = os.environ.get('RECAPTCHA_SECRET_KEY', '')
 app.config['MAX_CONTENT_LENGTH'] = 8 * 1024 * 1024
+
+
+
+def verify_recaptcha(token):
+    """Проверяем токен Google reCAPTCHA на сервере."""
+    secret = app.config['RECAPTCHA_SECRET_KEY']
+    if not secret or not token:
+        return False
+
+    data = urlencode({'secret': secret, 'response': token}).encode('utf-8')
+    try:
+        with urlopen('https://www.google.com/recaptcha/api/siteverify',
+                     data=data, timeout=8) as response:
+            result = json.load(response)
+        return result.get('success') is True and not result.get('error-codes')
+    except (OSError, ValueError):
+        # При недоступности Google обработку не разрешаем.
+        return False
 
 
 @app.route('/', methods=['GET', 'POST'])
@@ -15,10 +36,14 @@ def index():
     results = []
     error = None
     if request.method == 'POST':
-        expected = session.pop('captcha', None)
+        token = request.form.get('g-recaptcha-response', '').strip()
         file = request.files.get('image')
-        if expected is None or request.form.get('captcha', '').strip() != str(expected):
-            error = 'Неверный ответ на CAPTCHA.'
+        if not app.config['RECAPTCHA_SITE_KEY'] or not app.config['RECAPTCHA_SECRET_KEY']:
+            error = 'Google reCAPTCHA не настроена на сервере.'
+        elif not token:
+            error = 'Подтвердите, что вы не робот.'
+        elif not verify_recaptcha(token):
+            error = 'Проверка CAPTCHA не пройдена. Попробуйте ещё раз.'
         elif not file or not file.filename:
             error = 'Выберите изображение.'
         else:
@@ -41,10 +66,10 @@ def index():
                 error = 'Не удалось прочитать изображение.'
             except ValueError as exc:
                 error = str(exc)
-    # Новый простой арифметический CAPTCHA для следующего запроса.
-    a, b = secrets.randbelow(9) + 1, secrets.randbelow(9) + 1
-    session['captcha'] = a + b
-    return render_template('index.html', results=results, error=error, a=a, b=b)
+    return render_template('index.html', results=results, error=error,
+                           site_key=app.config['RECAPTCHA_SITE_KEY'],
+                           captcha_configured=bool(app.config['RECAPTCHA_SITE_KEY']
+                                                   and app.config['RECAPTCHA_SECRET_KEY']))
 
 
 @app.errorhandler(413)
